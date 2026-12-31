@@ -22,7 +22,11 @@ jobs:
       - name: Check the token and find your message
         env: { TELEGRAM_BOT_TOKEN: "${{ secrets.TELEGRAM_BOT_TOKEN }}" }
         run: node harness/telegram-live.mjs --check
+      - uses: actions/cache/restore@v4
+        id: built
+        with: { path: "before\nafter", key: "built-${{ env.BEFORE }}-${{ env.AFTER }}" }
       - name: Get and build both versions
+        if: steps.built.outputs.cache-hit != 'true'
         run: |
           git clone --quiet --filter=blob:none --no-checkout https://github.com/openclaw/openclaw before
           git -C before fetch --quiet https://github.com/${{ github.repository }} fix/telegram-quoted-code-blocks
@@ -32,6 +36,9 @@ jobs:
           for d in before after; do
             (cd $d && git log -1 --oneline && pnpm install --frozen-lockfile --reporter=silent && node --import ./scripts/tsx.mjs scripts/build-all.mts > ../build-$d.log 2>&1) || { tail -60 build-$d.log; exit 1; }
           done
+      - uses: actions/cache/save@v4
+        if: steps.built.outputs.cache-hit != 'true'
+        with: { path: "before\nafter", key: "built-${{ env.BEFORE }}-${{ env.AFTER }}" }
       - name: Send the replies
         env: { TELEGRAM_BOT_TOKEN: "${{ secrets.TELEGRAM_BOT_TOKEN }}" }
         run: node harness/telegram-live.mjs before after out
