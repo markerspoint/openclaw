@@ -1,0 +1,40 @@
+# Runs telegram-live.mjs against openclaw main and the pull request branch.
+# With the TELEGRAM_BOT_TOKEN secret it uses real Telegram, without it it's a rehearsal.
+name: Telegram live test
+on:
+  push:
+    branches: [proof/telegram-live]
+permissions:
+  contents: read
+concurrency: telegram-live
+env:
+  BEFORE: 9081fa1f4
+  AFTER: a5a7bb3b5
+jobs:
+  live:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: harness, persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - name: Check the token and find your message
+        env: { TELEGRAM_BOT_TOKEN: "${{ secrets.TELEGRAM_BOT_TOKEN }}" }
+        run: node harness/telegram-live.mjs --check
+      - name: Get and build both versions
+        run: |
+          git clone --quiet --filter=blob:none --no-checkout https://github.com/openclaw/openclaw before
+          git -C before fetch --quiet https://github.com/${{ github.repository }} fix/telegram-quoted-code-blocks
+          git -C before worktree add --quiet --detach "$PWD/after" "$AFTER"
+          git -C before checkout --quiet --detach "$BEFORE"
+          corepack enable
+          for d in before after; do
+            (cd $d && git log -1 --oneline && pnpm install --frozen-lockfile --reporter=silent && node --import ./scripts/tsx.mjs scripts/build-all.mts > ../build-$d.log 2>&1) || { tail -60 build-$d.log; exit 1; }
+          done
+      - name: Send the replies
+        env: { TELEGRAM_BOT_TOKEN: "${{ secrets.TELEGRAM_BOT_TOKEN }}" }
+        run: node harness/telegram-live.mjs before after out
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: telegram-live, path: out, if-no-files-found: ignore }
