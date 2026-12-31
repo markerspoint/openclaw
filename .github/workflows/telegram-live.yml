@@ -1,9 +1,7 @@
 # Runs telegram-live.mjs against openclaw main and the pull request branch.
 # With the TELEGRAM_BOT_TOKEN secret it uses real Telegram, without it it's a rehearsal.
 name: Telegram live test
-on:
-  push:
-    branches: [proof/telegram-live]
+on: workflow_dispatch
 permissions:
   contents: read
 concurrency: telegram-live

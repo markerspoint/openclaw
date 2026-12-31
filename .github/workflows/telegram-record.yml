@@ -1,0 +1,14 @@
+# Prints the record of the live run, so it can be read without downloading it.
+name: Telegram live test record
+on:
+  push:
+    branches: [proof/telegram-live]
+permissions:
+  actions: read
+jobs:
+  record:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: gh run download 52959949369 -R ${{ github.repository }} -n telegram-live && jq -c . telegram-live.json
